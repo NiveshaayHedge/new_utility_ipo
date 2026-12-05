@@ -1,0 +1,17 @@
+# Secrets — never commit; set via environment / deploy config
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# Runtime caches
+.cache/
+
+# Local artifacts / exports
+*.zip
+
+# OS
+.DS_Store

@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}IPO Dashboard — {{ 'Listed IPOs' if list_mode == 'listed' else 'All IPOs' }}{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="{{ url_for('ipo.static', filename='app.css') }}" rel="stylesheet">
+<style>
+    /* ── IPO Status page (scoped with st- prefix) ─────────────────────── */
+    #ipoStatusTable th { white-space: nowrap; }
+    #ipoStatusTable td { vertical-align: middle; }
+    #ipoStatusTable tbody tr[data-key] { cursor: pointer; }
+    #ipoStatusTable tbody tr.st-stale td { opacity: 0.6; }
+    #ipoStatusTable tbody tr.st-details { cursor: default; }
+    #ipoStatusTable tbody tr.st-details:hover { background: transparent; }
+    #ipoStatusTable tbody tr.st-details > td { background: #f8fafc; padding: 14px 0 16px 0; }
+    .st-details-wrap { padding: 0 18px 0 54px; }
+
+    .st-toggle-cell { width: 28px; padding-right: 0 !important; }
+    .st-toggle { border: 0; background: transparent; color: #94a3b8; padding: 2px 4px; line-height: 1; border-radius: 6px; }
+    .st-toggle:hover { color: #0d3d21; background: #f1f5f9; }
+    .st-toggle i { display: inline-block; transition: transform .15s; }
+    .st-toggle.open i { transform: rotate(90deg); }
+
+    .st-company { min-width: 220px; max-width: 300px; white-space: normal !important; line-height: 1.35; }
+    .st-name { font-weight: 600; color: #0f172a; }
+    .st-name a { color: inherit; }
+    .st-sub { font-size: 0.72rem; color: #64748b; margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .st-muted { color: #94a3b8; }
+    .st-date { white-space: nowrap; font-size: 0.85rem; color: #475569; }
+    .st-size { max-width: 210px; white-space: normal !important; font-size: 0.8rem; line-height: 1.35; }
+
+    .st-seg { font-size: 0.66rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: #eef2ff; color: #4338ca; }
+    .st-seg.sme { background: #fef3c7; color: #b45309; }
+    .st-tag { font-size: 0.66rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; }
+    .st-tag-new { background: #0d3d21; color: #fff; }
+    .st-tag-appr { background: #ecfdf5; color: #047857; border: 1px solid rgba(5,150,105,.25); }
+
+    .st-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+    .st-prefiling, .st-unknown { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .st-drhp { background: #fef3c7; color: #b45309; border-color: rgba(217,119,6,.25); }
+    .st-approved { background: #ecfdf5; color: #047857; border-color: rgba(5,150,105,.25); }
+    .st-udrhp { background: #eef2ff; color: #4338ca; border-color: rgba(79,70,229,.25); }
+    .st-rhp { background: #e0f2fe; color: #0369a1; border-color: rgba(2,132,199,.25); }
+    .st-issue { background: #0d3d21; color: #fff; }
+    .st-left { background: #ffe4e6; color: #be123c; border-color: rgba(225,29,72,.2); }
+
+    .st-stepper { display: flex; align-items: flex-start; min-width: 270px; height: 36px; padding-top: 3px; }
+    .st-node { position: relative; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; flex: none; margin-top: 2px; }
+    .st-node.done { background: #22913f; border-color: #22913f; }
+    .st-node.implied { border-color: #22913f; border-style: dashed; }
+    .st-node.current { box-shadow: 0 0 0 3px rgba(34,145,63,.22); }
+    .st-node .st-lbl { position: absolute; top: 13px; left: 50%; transform: translateX(-50%); font-size: 0.58rem; color: #94a3b8; white-space: nowrap; letter-spacing: .02em; }
+    .st-node.current .st-lbl { color: #0d3d21; font-weight: 700; }
+    .st-bar { flex: 1; height: 2px; background: #e2e8f0; margin-top: 7px; min-width: 24px; }
+    .st-bar.done { background: #22913f; }
+
+    /* The table is wider than its scroll container; pin the panel to the visible area. */
+    .st-details-wrap { position: sticky; left: 0; box-sizing: border-box; }
+    .st-details-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+    @media (max-width: 900px) { .st-details-grid { grid-template-columns: 1fr; } }
+    .st-details-h { font-size: 0.7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: 8px; }
+    .st-timeline { list-style: none; margin: 0; padding: 0; border-left: 2px solid #e2e8f0; }
+    .st-ev { position: relative; padding: 3px 0 5px 16px; font-size: 0.82rem; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .st-ev::before { content: ''; position: absolute; left: -6px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; border: 2px solid #f8fafc; }
+    .st-ev.stage::before { background: #22913f; }
+    .st-ev-date { color: #475569; font-variant-numeric: tabular-nums; min-width: 84px; }
+    .st-ev-label { color: #0f172a; font-weight: 500; }
+    .st-ev.amend .st-ev-label { font-weight: 400; color: #475569; }
+    .st-ev-link { color: #4f46e5; font-size: 0.75rem; }
+    .st-src { font-size: 0.62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; }
+    .st-src-sebi { background: #eef2ff; color: #4338ca; }
+    .st-src-chittorgarh { background: #ecfdf5; color: #047857; }
+    .st-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 0.82rem; margin: 0 0 10px; }
+    .st-facts dt { color: #64748b; font-weight: 500; }
+    .st-facts dd { margin: 0; color: #0f172a; }
+    .st-prev { margin-top: 10px; font-size: 0.8rem; color: #475569; }
+
+    .st-meta { font-size: 0.78rem; color: #64748b; }
+    .st-count { font-size: 0.8rem; font-weight: 600; color: #0d3d21; background: #ecfdf5; border: 1px solid rgba(5,150,105,.2); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+    .st-check { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #475569; height: 38px; }
+    .st-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.74rem; color: #64748b; margin-top: 10px; }
+    .st-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; border: 2px solid #cbd5e1; background: #fff; }
+    .st-legend .done::before { background: #22913f; border-color: #22913f; }
+    .st-legend .implied::before { border-color: #22913f; border-style: dashed; }
+    .st-legend .current::before { box-shadow: 0 0 0 2px rgba(34,145,63,.25); }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+    <div>
+        <h1 style="font-size:1.6rem;font-weight:700;color:#1e293b;letter-spacing:-0.03em;">IPO Dashboard</h1>
+        <p style="color:#64748b;font-size:0.9rem;margin-top:4px;">{% if list_mode == 'listed' %}IPOs already listed on the market (marked IPO Released on the Admin Panel), kept here for reference with their briefs and document trails.{% else %}Every IPO in the pipeline, from DRHP to issue, with the agent's verdict and two-pager, the document trail, and the analyst workflow. Listed companies live in their own tab.{% endif %}</p>
+    </div>
+    <div class="st-meta" id="stMeta"></div>
+</div>
+
+{% include 'ipo/_tabs.html' %}
+
+<div class="card" style="padding:20px 22px;">
+    <div class="alert d-none" id="statusAlert"></div>
+    <div class="page-content-wrapper">
+        <div class="row mb-2 g-3 align-items-end">
+            <div class="col-md-2">
+                <label for="stSegment" class="form-label">Segment</label>
+                <select id="stSegment" class="form-select">
+                    <option value="Mainboard" selected>Mainboard</option>
+                    <option value="SME">SME</option>
+                    <option value="">All</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="stStage" class="form-label">Status</label>
+                <select id="stStage" class="form-select"><option value="">All statuses</option></select>
+            </div>
+            <div class="col-md-2">
+                <label for="stIndustry" class="form-label">Industry</label>
+                <select id="stIndustry" class="form-select"><option value="">All industries</option></select>
+            </div>
+            <div class="col-md-2">
+                <label for="stTwoPager" class="form-label">Two-Pager</label>
+                <select id="stTwoPager" class="form-select">
+                    <option value="">All</option>
+                    <option value="has">Has a two-pager</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="stSearch" class="form-label">Search</label>
+                <input type="search" id="stSearch" class="form-control" placeholder="Company, lead manager, analyst…" autocomplete="off">
+            </div>
+        </div>
+        <div class="st-legend" style="align-items:center;">
+            <span class="done">Reached</span><span class="implied">Implied (later filing exists)</span><span class="current">Current stage</span>
+            <span style="margin-left:auto;">Click a row for its timeline. Amendments never move the stage.</span>
+            <label class="st-check" style="height:auto;margin-left:14px;"><input type="checkbox" id="stHideStale" class="form-check-input" {% if list_mode != 'listed' %}checked{% endif %}> Hide inactive &gt; 12 months</label>
+            <span class="st-count" id="stCount">…</span>
+        </div>
+        <div class="top-scrollbar scroll-wrapper mt-3">
+            <div class="scroll-wrapper-inner"></div>
+        </div>
+        <div class="table-responsive table-container">
+            <table id="ipoStatusTable" class="table table-hover">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th class="sortable" data-key="company">Company</th>
+                        <th>Progress</th>
+                        <th class="sortable" data-key="agent_verdict">Agent verdict</th>
+                        <th>Two-Pager</th>
+                        <th class="sortable" data-key="industry">Industry</th>
+                        <th class="sortable" data-key="lead_manager">Lead manager</th>
+                        <th>Issue size</th>
+                        <th class="sortable" data-key="analyst">Analyst</th>
+                        <th class="sortable" data-key="admin_decision">Admin decision</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="loaderOverlay" class="d-none">
+    <div class="spinner-border" role="status"></div>
+    <div id="loaderText">Loading IPO status…</div>
+</div>
+
+{% include 'ipo/_two_pager_drawer.html' %}
+{% endblock %}
+
+{% block scripts %}
+<script>window.ST_IS_ADMIN = {{ 'true' if (session.get('user_is_admin') or (session.get('user_role') or '')|lower == 'admin') else 'false' }}; window.ST_LIST_MODE = '{{ list_mode or 'active' }}';</script>
+<script src="{{ url_for('ipo.static', filename='status.js') }}?v=4" defer></script>
+<script src="{{ url_for('ipo.static', filename='two_pager_drawer.js') }}?v=7" defer></script>
+{% endblock %}

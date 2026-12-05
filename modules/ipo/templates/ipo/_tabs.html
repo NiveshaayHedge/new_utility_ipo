@@ -1,0 +1,20 @@
+{# Reusable IPO sub-tabs (rendered inside each IPO page). #}
+<div style="display:flex;gap:8px;border-bottom:1px solid #e5e7eb;margin-bottom:20px;flex-wrap:wrap;">
+    {% set tabs = [
+        ('index',           url_for('ipo.home'),             'All IPOs'),
+        ('listed',          url_for('ipo.listed_page'),      'Listed IPOs'),
+        ('my_ipo',          url_for('ipo.my_ipo'),           'My IPO'),
+    ] %}
+    {% for key, href, label in tabs %}
+    <a href="{{ href }}"
+       style="padding:10px 18px;font-size:0.875rem;font-weight:600;text-decoration:none;border-bottom:3px solid transparent;color:{% if active_page == key %}#0d3d21{% else %}#64748b{% endif %};border-color:{% if active_page == key %}#22913f{% else %}transparent{% endif %};transition:all 0.15s;">
+        {{ label }}
+    </a>
+    {% endfor %}
+    {% if session.get('user_is_admin') or (session.get('user_role') or '')|lower == 'admin' %}
+    <a href="{{ url_for('ipo.admin') }}"
+       style="padding:10px 18px;font-size:0.875rem;font-weight:600;text-decoration:none;border-bottom:3px solid transparent;color:{% if active_page == 'admin' %}#0d3d21{% else %}#64748b{% endif %};border-color:{% if active_page == 'admin' %}#22913f{% else %}transparent{% endif %};">
+        Admin Panel
+    </a>
+    {% endif %}
+</div>

@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}IPO Dashboard — My IPO{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="{{ url_for('ipo.static', filename='app.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:8px;">
+    <h1 style="font-size:1.6rem;font-weight:700;color:#1e293b;letter-spacing:-0.03em;">IPO Dashboard</h1>
+    <p style="color:#64748b;font-size:0.9rem;margin-top:4px;">Your assigned IPOs — record your decision, view, and research file.</p>
+</div>
+
+{% include 'ipo/_tabs.html' %}
+
+<div class="card" style="padding:20px 22px;">
+    <h2 style="font-size:1.15rem;font-weight:700;color:#0d3d21;margin-bottom:14px;">My Work</h2>
+    <div class="alert d-none" id="statusAlert"></div>
+    <div class="top-scrollbar scroll-wrapper">
+        <div class="scroll-wrapper-inner"></div>
+    </div>
+    <div class="table-responsive">
+        <table id="myWorkTable" class="table table-hover">
+            <thead>
+                <tr>
+                    <th class="date-column">Date</th>
+                    <th>Company</th>
+                    <th>Agent verdict</th>
+                    <th>Two-Pager</th>
+                    <th>Type</th>
+                    <th>Analyst Decision</th>
+                    <th>Analyst View</th>
+                    <th>Research File</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="loaderOverlay" class="d-none">
+    <div class="spinner-border" role="status"></div>
+    <div id="loaderText">Loading</div>
+</div>
+
+{% include 'ipo/_two_pager_drawer.html' %}
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="analystViewModal" tabindex="-1" aria-labelledby="analystViewModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="analystViewModalLabel">Analyst View</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <div class="mb-3">
+                        <label for="analyst-view-text" class="col-form-label">Your View:</label>
+                        <textarea class="form-control" id="analyst-view-text"></textarea>
+                    </div>
+                    <input type="hidden" id="analyst-view-ipo-id">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="saveAnalystView">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>window.ST_IS_ADMIN = {{ 'true' if (session.get('user_is_admin') or (session.get('user_role') or '')|lower == 'admin') else 'false' }};</script>
+<script src="{{ url_for('ipo.static', filename='my_ipo.js') }}?v=2"></script>
+<script src="{{ url_for('ipo.static', filename='two_pager_drawer.js') }}?v=7" defer></script>
+{% endblock %}
